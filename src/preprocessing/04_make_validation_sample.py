@@ -18,46 +18,25 @@ MAIN_COUNTS = {
     "contra_massnahme": 40,
     "neutral": 50,
 }
+
+
 def select_stratified(frame, counts, rng):
+    """Per stance label, shuffle and pick round-robin across Label Studio projects."""
     selected = []
     for label, count in counts.items():
-        candidates = frame[frame["stance"].map(str).str.strip().str.casefold() == label].copy()
+        candidates = frame[frame["stance"].map(str).str.strip().str.casefold() == label]
         candidates = candidates.sort_values("labelstudio_task_id")
         candidates = candidates.iloc[rng.permutation(len(candidates))]
-        projects = list(candidates["labelstudio_project"].fillna("unknown").unique())
-        groups = {
-            project: candidates[candidates["labelstudio_project"].fillna("unknown").eq(project)]
-            for project in projects
-        }
-        picked = []
-        while len(picked) < count:
-            progressed = False
-            for project in projects:
-                if len(groups[project]):
-                    picked.append(groups[project].iloc[0])
-                    groups[project] = groups[project].iloc[1:]
-                    progressed = True
-                    if len(picked) == count:
-                        break
-            if not progressed:
-                raise ValueError(f"Not enough rows for stance {label}: need {count}")
-        selected.extend(picked)
-    return pd.DataFrame(selected)
-
-
-def write_import(frame, path):
-    rows = [
-        {
-            "data": {
-                "text": row.text,
-                "code": f"V{index:03d}",
-                "candidate_id": row.candidate_id,
-            }
-        }
-        for index, row in enumerate(frame.itertuples(index=False), start=1)
-    ]
-    path.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
-    return [row["data"]["code"] for row in rows]
+        if len(candidates) < count:
+            raise ValueError(f"Not enough rows for stance {label}: need {count}")
+        project = candidates["labelstudio_project"].fillna("unknown")
+        project_order = project.map({p: i for i, p in enumerate(project.unique())})
+        round_number = candidates.groupby(project).cumcount()
+        order = pd.DataFrame({"round": round_number, "project": project_order}).sort_values(
+            ["round", "project"], kind="stable"
+        )
+        selected.append(candidates.loc[order.index[:count]])
+    return pd.concat(selected)
 
 
 def main():
@@ -66,23 +45,16 @@ def main():
     main = select_stratified(frame, MAIN_COUNTS, rng)
     main = main.iloc[rng.permutation(len(main))].reset_index(drop=True)
 
+    main.insert(0, "code", [f"V{i:03d}" for i in range(1, len(main) + 1)])
+
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    main_codes = write_import(main, OUTPUT_DIR / "import_main.json")
-    key_rows = []
-    for code, row in zip(main_codes, main.itertuples(index=False)):
-        key_rows.append(
-            {
-                "code": code,
-                "id": row.labelstudio_task_id,
-                "project": row.labelstudio_project,
-                "stance": row.stance,
-                "stance_3": row.stance_3,
-                "tone": row.tone,
-                "confidence": row.confidence,
-                "party": row.party,
-            }
-        )
-    pd.DataFrame(key_rows).to_csv(OUTPUT_DIR / "PRIVATE_key.csv", index=False)
+    tasks = [{"data": row} for row in main[["text", "code", "candidate_id"]].to_dict("records")]
+    (OUTPUT_DIR / "import_main.json").write_text(
+        json.dumps(tasks, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    key = main[["code", "labelstudio_task_id", "labelstudio_project", "stance", "stance_3", "tone", "confidence", "party"]]
+    key = key.rename(columns={"labelstudio_task_id": "id", "labelstudio_project": "project"})
+    key.to_csv(OUTPUT_DIR / "PRIVATE_key.csv", index=False)
     print("validation distribution:")
     print(pd.crosstab(main["stance"], main["labelstudio_project"]).to_string())
     print(f"Wrote {len(main):,} validation items.")

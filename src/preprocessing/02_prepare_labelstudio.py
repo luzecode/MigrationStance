@@ -30,6 +30,8 @@ FIELDS = [
     "tone",
     "annotator_notes",
 ]
+ANNOTATION_FIELDS = ["topic_relevance", "stance", "tone", "annotator_notes"]  # left empty for annotators
+
 
 def readable_id(row):
     speech_number = row["speech_id"].rsplit("_", 1)[-1]
@@ -49,11 +51,7 @@ def main():
         writer.writeheader()
         for row in rows:
             clean_row = {field: row.get(field, "") for field in FIELDS}
-            clean_row["candidate_id"] = readable_id(row)
-            clean_row["topic_relevance"] = ""
-            clean_row["stance"] = ""
-            clean_row["tone"] = ""
-            clean_row["annotator_notes"] = ""
+            clean_row.update(dict.fromkeys(ANNOTATION_FIELDS, ""), candidate_id=readable_id(row))
             writer.writerow(clean_row)
 
     print(f"Wrote {len(rows):,} annotation rows to {OUTPUT}")

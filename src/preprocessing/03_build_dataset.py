@@ -23,86 +23,55 @@ def read_candidates():
     return candidates.drop_duplicates("candidate_id", keep="last")
 
 
-def project_number(path):
-    return int(path.name.split("-at-", 1)[0].removeprefix("project-"))
-
-
 def latest_exports():
-    files = [
-        path
-        for path in EXPORT_DIR.iterdir()
-        if path.is_file()
-        and path.name.startswith("project-")
-        and not path.name.endswith("-info.json")
-        and path.suffix.lower() in {".csv", ".json"}
-    ]
+    """Newest export file (JSON or CSV) per Label Studio project."""
     latest = {}
-    for path in files:
-        project = project_number(path)
+    for path in EXPORT_DIR.glob("project-*"):
+        if not path.is_file() or path.name.endswith("-info.json") or path.suffix.lower() not in {".csv", ".json"}:
+            continue
+        project = int(path.name.split("-at-", 1)[0].removeprefix("project-"))
         if project not in latest or path.stat().st_mtime > latest[project].stat().st_mtime:
             latest[project] = path
     return [latest[number] for number in sorted(latest)]
 
 
-def add_result(row, result):
-    name = result.get("from_name")
-    value = result.get("value", {})
-    if not name:
-        return
-    if "choices" in value:
-        row[name] = " | ".join(map(str, value["choices"]))
-    elif "text" in value:
-        row[name] = " ".join(map(str, value["text"]))
+def annotated_row(data, project, task_id, annotations):
+    """Task data plus the first annotation's choices/text, keyed by from_name."""
+    row = dict(data, labelstudio_project=project, labelstudio_task_id=task_id)
+    for result in annotations[0].get("result", []) if annotations else []:
+        name, value = result.get("from_name"), result.get("value", {})
+        if name and "choices" in value:
+            row[name] = " | ".join(map(str, value["choices"]))
+        elif name and "text" in value:
+            row[name] = " ".join(map(str, value["text"]))
+    return row
 
 
-def read_json_export(path):
-    tasks = json.loads(path.read_text(encoding="utf-8"))
-    rows = []
-    for task in tasks:
-        row = dict(task.get("data", {}))
-        row["labelstudio_project"] = task.get("project")
-        row["labelstudio_task_id"] = task.get("id")
-        annotations = task.get("annotations", [])
-        if annotations:
-            for result in annotations[0].get("result", []):
-                add_result(row, result)
-        rows.append(row)
-    return rows
-
-
-def read_csv_export(path):
-    with path.open(encoding="utf-8-sig", newline="") as file:
-        source_rows = list(csv.DictReader(file))
-    rows = []
-    for source_row in source_rows:
-        row = dict(source_row)
-        row["labelstudio_project"] = row.get("project") or row.get("labelstudio_project")
-        row["labelstudio_task_id"] = (
-            row.get("id") or row.get("task_id") or row.get("labelstudio_task_id")
-        )
-        annotation_value = row.get("annotations") or row.get("annotation")
-        if annotation_value:
-            try:
-                annotations = json.loads(annotation_value)
-            except json.JSONDecodeError:
-                annotations = []
-            if isinstance(annotations, list) and annotations:
-                for result in annotations[0].get("result", []):
-                    add_result(row, result)
-        rows.append(row)
-    return rows
+def parse_annotations(value):
+    try:
+        annotations = json.loads(value or "[]")
+    except json.JSONDecodeError:
+        return []
+    return annotations if isinstance(annotations, list) else []
 
 
 def read_export(path):
     if path.suffix.lower() == ".json":
-        return read_json_export(path)
-    return read_csv_export(path)
-
-
-def normalise(value):
-    if pd.isna(value):
-        return ""
-    return str(value).strip().casefold().replace(" ", "_")
+        tasks = json.loads(path.read_text(encoding="utf-8"))
+        return [
+            annotated_row(task.get("data", {}), task.get("project"), task.get("id"), task.get("annotations", []))
+            for task in tasks
+        ]
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        return [
+            annotated_row(
+                row,
+                row.get("project") or row.get("labelstudio_project"),
+                row.get("id") or row.get("task_id") or row.get("labelstudio_task_id"),
+                parse_annotations(row.get("annotations") or row.get("annotation")),
+            )
+            for row in csv.DictReader(file)
+        ]
 
 
 def clean_table(candidates, annotations):
