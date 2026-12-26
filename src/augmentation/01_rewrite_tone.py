@@ -31,27 +31,18 @@ OUT_DIR = ROOT / "data" / "augmentation"
 MODEL = "claude-opus-5-5"
 TONES = ("negativ", "neutral", "positiv")
 SEED = 20261105
+HYPOTHESIS = "Migration nach Deutschland soll reduziert oder restriktiver gehandhabt werden."
 
-SYSTEM = """Du schreibst Ausschnitte aus Bundestagsreden für ein Forschungsprojekt um. \
-Ziel ist ein Datensatz, in dem der Ton einer Rede unabhängig von ihrer Haltung (Stance) ist.
-
-Schreibe den Text dreimal um: einmal im Ton "negativ", einmal "neutral", einmal "positiv".
-
-Ton (nur die Sprache zählt, nicht die Haltung oder das Thema):
-- negativ: abwertend, angreifend, empört, spöttisch, dramatisierend formuliert. z. B. "Chaos", "Schande", "Versagen"
-- neutral: sachlich, beschreibend, argumentierend formuliert. Auch harte Forderungen und sachliche Kritik.
-- positiv: anerkennend, lobend, dankend, zuversichtlich formuliert. z. B. "stolz", "Erfolg", "großartig"
-Ein einzelnes Wort entscheidet nicht, sondern der Gesamteindruck.
+SYSTEM = """Schreibe einen Bundestagsreden-Ausschnitt dreimal um: negativ, neutral, positiv.
 
 Strikte Regeln:
-1. Die Haltung zur Hypothese "Migration nach Deutschland soll reduziert oder restriktiver gehandhabt werden." \
-bleibt exakt gleich: Wer Begrenzung fordert, fordert sie weiter; wer sie ablehnt, lehnt sie weiter ab; \
-wer keine Forderung stellt, stellt auch danach keine.
-2. Inhalt, Forderungen, Fakten, Zahlen und genannte Maßnahmen bleiben erhalten. Nichts hinzuerfinden.
-3. Ändere nur Wortwahl, Bewertungen und Rhetorik. Länge ungefähr wie das Original.
-4. Stil einer Bundestagsrede, natürliches Deutsch.
-5. Entspricht der Originalton bereits einem Zielton, paraphrasiere den Text in diesem Ton \
-(andere Formulierungen, gleicher Ton)."""
+- Haltung zur angegebenen Hypothese und Stance exakt beibehalten.
+- Keine Fakten, Zahlen, Namen, Zitate, Maßnahmen oder Meinungen ändern oder hinzufügen.
+- Nur Wortwahl, Bewertung und Rhetorik ändern; ungefähre Länge und Struktur beibehalten.
+- natürliches Deutsch; keine Einleitung oder Erklärung.
+- negativ = abwertend/empört; neutral = sachlich; positiv = anerkennend/zuversichtlich.
+
+Gib nur JSON aus: {"negativ":"…","neutral":"…","positiv":"…"}."""
 
 SCHEMA = {
     "type": "object",
@@ -76,7 +67,15 @@ def submit(client, chunks):
                 model=MODEL,
                 max_tokens=8000,
                 system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
-                messages=[{"role": "user", "content": f"Originaltext:\n{row.premise}"}],
+                messages=[{
+                    "role": "user",
+                    "content": (
+                        f"Hypothese:\n{HYPOTHESIS}\n\n"
+                        f"Stance: {row.stance_3}\n"
+                        f"Originalton: {row.tone}\n\n"
+                        f"Originaltext:\n{row.premise}"
+                    ),
+                }],
                 output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
             ),
         )
@@ -99,8 +98,23 @@ def collect(client, batch_id):
         if message is None or message.stop_reason != "end_turn":
             failed[result.custom_id] = message.stop_reason if message else result.result.type
             continue
-        text = next(block.text for block in message.content if block.type == "text")
-        rewrites[result.custom_id] = json.loads(text)
+        text_blocks = [block.text for block in message.content if block.type == "text"]
+        if len(text_blocks) != 1:
+            failed[result.custom_id] = "unexpected_content_blocks"
+            continue
+        try:
+            parsed = json.loads(text_blocks[0])
+        except json.JSONDecodeError:
+            failed[result.custom_id] = "invalid_json"
+            continue
+        if (
+            not isinstance(parsed, dict)
+            or set(parsed) != set(TONES)
+            or any(not isinstance(parsed[tone], str) or not parsed[tone].strip() for tone in TONES)
+        ):
+            failed[result.custom_id] = "invalid_schema_or_empty_text"
+            continue
+        rewrites[result.custom_id] = parsed
     return rewrites, failed
 
 

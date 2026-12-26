@@ -1,0 +1,72 @@
+{
+  "model": "mlburnham/Political_DEBATE_large_v1.0",
+  "hypotheses": {
+    "pro": "Migration nach Deutschland soll reduziert oder restriktiver gehandhabt werden.",
+    "contra": "Migration nach Deutschland soll erleichtert oder offener gehandhabt werden."
+  },
+  "threshold": 0.5,
+  "samples": 4514,
+  "device": "cuda",
+  "labels": [
+    "pro",
+    "neutral",
+    "contra"
+  ],
+  "classification_report": {
+    "pro": {
+      "precision": 0.578544061302682,
+      "recall": 0.7443006777572396,
+      "f1-score": 0.6510374562112639,
+      "support": 1623.0
+    },
+    "neutral": {
+      "precision": 0.48465266558966075,
+      "recall": 0.3506721215663355,
+      "f1-score": 0.4069175991861648,
+      "support": 1711.0
+    },
+    "contra": {
+      "precision": 0.4595959595959596,
+      "recall": 0.46271186440677964,
+      "f1-score": 0.46114864864864863,
+      "support": 1180.0
+    },
+    "accuracy": 0.5214887018165707,
+    "macro avg": {
+      "precision": 0.5075975621627674,
+      "recall": 0.5192282212434516,
+      "f1-score": 0.5063679013486925,
+      "support": 4514.0
+    },
+    "weighted avg": {
+      "precision": 0.5118610887552935,
+      "recall": 0.5214887018165707,
+      "f1-score": 0.5088669049720458,
+      "support": 4514.0
+    }
+  },
+  "confusion_matrix": {
+    "labels": [
+      "pro",
+      "neutral",
+      "contra"
+    ],
+    "matrix": [
+      [
+        1208,
+        225,
+        190
+      ],
+      [
+        659,
+        600,
+        452
+      ],
+      [
+        221,
+        413,
+        546
+      ]
+    ]
+  }
+}
