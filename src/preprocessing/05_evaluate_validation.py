@@ -17,7 +17,7 @@ B = 1000
 # ordinal position per label; gemischt -> negativ is an extra collapsed run
 SCALES = {"stance_3": {"contra": -1, "neutral": 0, "pro": 1},
           "tone": {"negativ": -1, "gemischt": 0, "neutral": 0, "positiv": 1}}
-RUNS = [("stance_3", {}), ("tone", {}), ("tone", {"gemischt": "negativ"})]
+RUNS = [("stance_3", {}), ("tone", {}), ("tone", {"gemischt": "negativ"}), ("tone", {"gemischt": "neutral"})]
 
 
 def norm(v, var):

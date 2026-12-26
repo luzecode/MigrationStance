@@ -29,3 +29,13 @@ tone (gemischt->negativ),alpha_ordinal,annotatorA-annotatorB,0.5184090322580646,
 tone (gemischt->negativ),kappa_original_minus_validators,original,0.13364478460653967,0.03766700020557668,0.21943515959986987,,,
 tone (gemischt->negativ),kappa_original_vs_consensus,original,0.7468619246861925,0.631205255532557,0.8506218888432205,121.0,0.859504132231405,
 tone (gemischt->negativ),original_matches_any_validator,original,0.865,,,,,
+tone (gemischt->neutral),kappa,original-annotatorA,0.4217331941209541,0.3249608594800978,0.5237746537626219,200.0,0.64,0.9428571428571428
+tone (gemischt->neutral),kappa,original-annotatorB,0.5185749819465619,0.4097295446331307,0.6162012616874872,200.0,0.7,0.9696969696969697
+tone (gemischt->neutral),kappa,annotatorA-annotatorB,0.3500832210509629,0.24802432914242745,0.44847329912391576,200.0,0.59,0.984375
+tone (gemischt->neutral),alpha_nominal,original-annotatorA-annotatorB,0.4217729421529357,0.3406589049029641,0.4986693780520422,,,
+tone (gemischt->neutral),alpha_ordinal,original-annotatorA-annotatorB,0.5920314364446343,0.5121779362829086,0.666545132457302,,,
+tone (gemischt->neutral),alpha_nominal,annotatorA-annotatorB,0.3291230084684944,0.21038877773252831,0.4370227770557102,,,
+tone (gemischt->neutral),alpha_ordinal,annotatorA-annotatorB,0.5494853372434018,0.44526113181201893,0.6358963124086036,,,
+tone (gemischt->neutral),kappa_original_minus_validators,original,0.12007086698279512,0.02298789942185546,0.20610332814562982,,,
+tone (gemischt->neutral),kappa_original_vs_consensus,original,0.6911729716868903,0.5702229121756461,0.7988100013927051,118.0,0.8135593220338984,
+tone (gemischt->neutral),original_matches_any_validator,original,0.86,,,,,
